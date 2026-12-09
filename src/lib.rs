@@ -566,6 +566,32 @@ export!(VbNetParser);
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn compliance_process(source: &str) -> String {
+        VbNetParser::process(source.to_string(), "vbnet".to_string(), String::new())
+    }
+
+    fn compliance_detect(filename: &str, content: &str) -> String {
+        VbNetParser::detect_language(filename.to_string(), content.to_string())
+    }
+
+    intentumdiff_plugin_sdk::plugin_compliance_tests! {
+        process: compliance_process,
+        detect_fn: compliance_detect,
+        detect_cases: [
+            ("example.vb", "", "vbnet"),
+            ("Module.VB", "", "vbnet"),
+            ("notes.unrecognised-extension", "", ""),
+        ],
+        grammar_id: "vbnet",
+        language_ids: ["vbnet"],
+        samples: [
+            &VbNetParser::example("vbnet".to_string()).old,
+            &VbNetParser::example("vbnet".to_string()).new,
+        ],
+        exported_grammar_id: VbNetParser::grammar_id,
+        exported_language_ids: VbNetParser::language_ids,
+    }
     use crate::exports::intentdiff::plugin::parser::Guest;
     use intentumdiff_plugin_sdk::testing as t;
 
