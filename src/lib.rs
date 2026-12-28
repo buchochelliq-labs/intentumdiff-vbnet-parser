@@ -373,7 +373,9 @@ fn parse_nodes(
         let line = lines[*index];
         let lower = lower_trimmed(line);
         if let Some(end) = terminator {
-            if lower.starts_with(end) {
+            // `End  Function` ends a function too.
+            let words: Vec<&str> = lower.split_whitespace().take(2).collect();
+            if words.join(" ").starts_with(end) {
                 *index += 1;
                 break;
             }
@@ -653,6 +655,24 @@ End Module\n";
         assert_eq!(function["position"]["start_line"], 1);
         assert_eq!(function["position"]["end_line"], 3);
         assert_eq!(function["position"]["end_col"], "End Function".len() as u64);
+    }
+
+    #[test]
+    fn space_between_end_and_its_keyword_is_layout() {
+        fn shape(node: &serde_json::Value) -> serde_json::Value {
+            let children = node["children"].as_array().into_iter().flatten().map(shape);
+            serde_json::json!([node["node_type"], node["label"], node["structural_hash"], children.collect::<Vec<_>>()])
+        }
+        let source = |end: &str| format!(
+            "Module M\n    Sub A()\n        F()\n    {end} Sub\n    Function B()\n        Return 1\n    {end} Function\n{end} Module\n");
+        let one = tree(&source("End"));
+        assert_eq!(one["children"][0]["children"].as_array().unwrap().len(), 2, "{one}");
+        for end in ["End ", "End\t", "end   "] {
+            assert_eq!(shape(&tree(&source(end))), shape(&one), "{end:?}");
+        }
+        // Another block is not ended by it.
+        let open = tree(&source("End").replace("End Sub", "End  If"));
+        assert_ne!(shape(&open), shape(&one));
     }
 
     fn tree(source: &str) -> serde_json::Value {
